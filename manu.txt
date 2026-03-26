@@ -1,0 +1,57 @@
+I. Introduction
+ A. Background and Motivation
+ B. Project Objectives
+
+II. System Overview
+  A. System Architecture
+  B. Data Flow  
+
+III. Hardware Design
+ A. Mechanical Structure
+ B. DOF Configuration
+ C. Actuator Selection
+ D. Sensor Integration
+ E. Control Hardware and Communication
+
+IV. System Modeling
+ A. Forward Kinematics
+ B. Inverse Kinematics
+ C. URDF Modeling
+ D. Workspace Analysis
+
+V. Control System Design
+ A. Joint Control Architecture
+ B. Motor Control (PID / Feedforward)
+ C. Trajectory Tracking
+ D. Motion Smoothing
+ E. Real-Time Considerations
+
+VI. ROS2 and MoveIt2 System Design
+ A. ROS2 Architecture
+ B. MoveIt2 Integration
+ C. Motion Planning
+ D. Task Execution Pipeline
+ E. Controller Interface
+
+VII. System Integration
+ A. Hardware–Software Integration
+ B. Simulation and Real Deployment
+ C. System Debugging
+
+VIII. Experimental Results
+ A. Tracking Performance
+ B. Motion Smoothness
+ C. Accuracy and Repeatability
+ D. Task Demonstration
+
+IX. Discussion
+ A. System Evaluation
+ B. Limitations
+ C. Comparison with Industrial Systems
+
+X. Future Work
+ A. Vision Integration
+ B. Force Control
+ C. Advanced Methods
+
+XI. Conclusion

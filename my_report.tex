@@ -1,0 +1,185 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+% The preceding line is only needed to identify funding in the first footnote. If that is unneeded, please comment it out.
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+\begin{document}
+
+\title{Design and Implementation of a 6-DOF Robotic Arm with ROS2-Based Motion Planning\\
+}
+
+\author{\IEEEauthorblockN{Shang En Tsai}
+\IEEEauthorblockA{\textit{Department of Electrical and Computer Engineering} \\
+\textit{The Ohio State University}\\
+Columbus, Ohio \\
+tsai.654@osu.edu}
+}
+
+\maketitle
+
+\begin{abstract}
+Robotic manipulators are increasingly required to operate in flexible and unstructured environments, where task-specific customization and system adaptability are essential. However, achieving smooth and stable motion with custom-designed mechanical structures remains challenging due to variations in kinematics, dynamics, and hardware integration.
+
+This work presents the design and implementation of a 6-degree-of-freedom (6-DOF) robotic arm, with an emphasis on achieving precise and smooth motion under a customized mechanical configuration. The system integrates a custom mechanical structure, actuator and sensor modules, and a closed-loop joint-space control framework to ensure precise and stable actuator behavior.
+
+A ROS2-based software architecture is adopted, with MoveIt2 utilized for motion planning and trajectory generation. A complete pipeline from high-level task-space planning to low-level joint control is developed to enable coordinated and reliable system operation.
+
+Experimental results demonstrate that the proposed system achieves consistent trajectory execution and stable control performance. The system provides a scalable and extensible framework for developing robotic manipulators with customizable mechanical designs while maintaining high motion quality.
+\end{abstract}
+
+
+
+\section{Introduction}
+Robotic systems are increasingly deployed across diverse platforms, where integrating off-the-shelf manipulators is often impractical due to constraints in form factor, task requirements, and system compatibility. As a result, custom-designed mechanical structures have become essential for achieving effective integration in modern robotic applications.
+
+This work addresses the challenge of designing such customized manipulators while maintaining high precision and smooth motion performance. Specifically, this paper presents a systematic approach to developing a 6-degree-of-freedom robotic arm, including mechanical design, control architecture, and motion planning, enabling reliable and smooth operation comparable to standardized systems.
+
+\section{System Overview}
+
+This section presents an overview of the proposed system, including its architecture and data flow. The system architecture describes the organization of hardware components, while the data flow illustrates how commands and feedback are transmitted during operation.
+
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\columnwidth]{Architecture1.png}
+\caption{System architecture and data flow.}
+\label{fig:architecture}
+\end{figure}
+
+The Raspberry Pi serves as the high-level controller of the system, acting as the central “brain.” It runs ROS2 and MoveIt2 for motion planning and trajectory generation, and dispatches control commands to different subsystems. To accommodate different actuator requirements, the system is designed with two completely separate control paths.
+
+
+\subsection{Direct CAN-based control path for the 6-DOF robotic arm}
+
+For the 6-DOF robotic arm (right side of Fig. 1), the Raspberry Pi directly communicates with six Servo42D(STM32-based integrated stepper driver with encoder) via the CAN bus. 
+
+The Raspberry Pi sends commands at 100 Hz using a vendor-defined protocol. Each STM32 driver performs internal interpolation at 1000 Hz and drives the stepper motor accordingly. Encoders integrated in each motor provide joint angle feedback, which is transmitted back to the Raspberry Pi over the same CAN bus. This forms a closed-loop control system with high precision and low latency.
+
+
+\subsection{ESP32-based control path for auxiliary actuators}
+
+The second control path (left side of Fig. 1) is used for four auxiliary actuators: two stepper motors (step/dir control) and two servo motors (PWM control). One of the servo motors is used as the robotic gripper, while the remaining actuators are reserved for other automation functionalities beyond the scope of this work.
+
+In this path, the Raspberry Pi sends high-level commands to the ESP32, which acts as a low-level controller responsible for generating time-critical signals such as step pulses and PWM outputs. Unlike the robotic arm, this path does not include feedback and operates in an open-loop manner. The ESP32 is introduced here because precise timing generation (e.g., microsecond-level step pulses) is not reliable on a non-real-time system like the Raspberry Pi.
+
+
+\section{Hardware Design}
+\subsection{Mechanical Structure}
+
+\subsubsection{Overview of the Kinematic Architecture}
+The mechanical arm design in this study adopts the classic orthogonal 6-DOF articulated robot configuration, derived from the widely utilized PUMA-type kinematic architecture in both industry and academia. The overall structure is an anthropomorphic arm with a spherical wrist. The configuration of its six rotary joints (J1 to J6) can be divided into two main subsystems: the ``Positioning Mechanism,'' responsible for controlling the spatial coordinates of the end-effector, and the ``Orienting Mechanism,'' responsible for controlling its attitude. This geometrically orthogonal and parallel design not only maximizes the reachable workspace of the manipulator but also provides significant advantages in the mathematical derivation of its kinematics.
+
+\subsubsection{Positioning Mechanism (Axes 1--3)}
+The first three axes of the manipulator are primarily responsible for delivering the end-effector to a target position $(X, Y, Z)$ in three-dimensional space. Their joint configuration precisely simulates the geometric relationship of the human torso and arm:
+
+\textbf{Base Joint (J1):} The first axis is a vertical rotary axis, with its axis of rotation parallel to the $Z$-axis of the global coordinate system, responsible for the horizontal sweeping (yaw) of the entire manipulator.
+
+\textbf{Shoulder \& Elbow Joints (J2, J3):} The second axis (shoulder joint) and the third axis (elbow joint) are both horizontal rotary axes. Their axes of rotation are strictly parallel to each other and orthogonal ($90^\circ$) to the rotation axis of J1.
+
+This parallel link design of J2 and J3 allows the upper and lower arms to achieve maximum extension and folding within a single vertical plane. Combined with the rotation of J1, it creates a large, nearly complete spherical work envelope while ensuring structural rigidity under payload.
+
+\subsubsection{Spherical Wrist Mechanism (Axes 4--6)}
+The last three axes of the manipulator form the wrist section, which primarily determines the Euler angle orientation (Roll, Pitch, Yaw) of the end-effector in space. This design employs a standard ``Spherical Wrist'' structure:
+
+\textbf{Wrist Joints (J4, J5, J6):} The fourth axis controls the rotation (roll) of the forearm, the fifth axis controls the pitch of the wrist, and the sixth axis controls the final rotation (roll) of the terminal flange.
+
+In terms of geometric constraints, this design strictly ensures that the rotation axes of J4, J5, and J6 intersect precisely at a single point in space. This intersection point is defined as the Wrist Center Point (WCP). Simultaneously, the rotation axes of adjacent joints are orthogonal to each other (J4 is perpendicular to J5, and J5 is perpendicular to J6). This highly dexterous biomimetic configuration ensures that the manipulator possesses full rotational degrees of freedom when performing orientation transitions in complex environments.
+
+\subsubsection{Kinematic Decoupling and Analytical Justification}
+The core rationale for adopting this specific joint configuration is to satisfy Pieper's Theorem in robotics. According to this theorem, if three consecutive rotary axes of a 6-DOF manipulator intersect at a single point (i.e., the spherical wrist in this design), its Inverse Kinematics (IK) is guaranteed to have a closed-form analytical solution.
+
+Due to the geometric properties of the spherical wrist, the complex, high-dimensional nonlinear equations can be mathematically decoupled into two independent three-dimensional problems:
+\begin{itemize}
+    \item \textbf{Inverse Position:} Utilizing the joint variables of the first three axes (J1, J2, J3) to calculate the spatial coordinates of the Wrist Center Point (WCP).
+    \item \textbf{Inverse Orientation:} With the WCP fixed, utilizing the joint variables of the last three axes (J4, J5, J6) to solve for the target orientation.
+\end{itemize}
+
+This decoupling characteristic drastically reduces the computational burden on the controller. It avoids the computational delays and the risk of non-convergence near singularities associated with reliance on numerical iteration methods, thereby ensuring the accuracy and stability of the manipulator in real-time trajectory planning.
+
+Fig.~\ref{fig:mechanical} illustrates the overall mechanical structure of the 6-DOF robotic arm. The six blue arrows represent the six rotational axes (J1 through J6), which correspond to the joint configurations described above. The arm follows the classical PUMA-type anthropomorphic configuration: axes J1, J2, and J3 form the positioning mechanism for spatial reach, while axes J4, J5, and J6 form the spherical wrist for end-effector orientation. The parallel alignment of J2 and J3 axes, combined with the orthogonal spherical wrist structure, ensures a large workspace while maintaining the analytical invertibility of the kinematic equations.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\columnwidth]{Mechanical_Structure.png}
+\caption{6-DOF Robotic Arm Mechanical Structure with PUMA-Type Configuration. The six blue arrows denote the rotational axes J1--J6, with J1--J3 forming the positioning mechanism and J4--J6 forming the spherical wrist mechanism.}
+\label{fig:mechanical}
+\end{figure}
+
+
+\subsection{Actuator Selection}
+\subsection{Sensor Integration}
+\subsection{Control Hardware and Communication}
+
+\section{System Modeling}
+\subsection{Forward Kinematics}
+\subsection{Inverse Kinematics}
+\subsection{URDF Modeling}
+\subsection{Workspace Analysis}
+
+\section{Control System Design}
+\subsection{Joint Control Architecture}
+\subsection{Motor Control (PID / Feedforward)}
+\subsection{Trajectory Tracking}
+\subsection{Motion Smoothing}
+\subsection{Real-Time Considerations}
+
+\section{ROS2 and MoveIt2 System Design}
+\subsection{ROS2 Architecture}
+\subsection{MoveIt2 Integration}
+\subsection{Motion Planning}
+\subsection{Task Execution Pipeline}
+\subsection{Controller Interface}
+
+\section{System Integration}
+\subsection{Hardware–Software Integration}
+\subsection{Simulation and Real Deployment}
+\subsection{System Debugging}
+
+\section*{Acknowledgment}
+
+The preferred spelling of the word ``acknowledgment'' in America is without 
+an ``e'' after the ``g''. Avoid the stilted expression ``one of us (R. B. 
+G.) thanks $\ldots$''. Instead, try ``R. B. G. thanks$\ldots$''. Put sponsor 
+acknowledgments in the unnumbered footnote on the first page.
+
+\section*{References}
+
+Please number citations consecutively within brackets \cite{b1}. The 
+sentence punctuation follows the bracket \cite{b2}. Refer simply to the reference 
+number, as in \cite{b3}---do not use ``Ref. \cite{b3}'' or ``reference \cite{b3}'' except at 
+the beginning of a sentence: ``Reference \cite{b3} was the first $\ldots$''
+
+Number footnotes separately in superscripts. Place the actual footnote at 
+the bottom of the column in which it was cited. Do not put footnotes in the 
+abstract or reference list. Use letters for table footnotes.
+
+Unless there are six authors or more give all authors' names; do not use 
+``et al.''. Papers that have not been published, even if they have been 
+submitted for publication, should be cited as ``unpublished'' \cite{b4}. Papers 
+that have been accepted for publication should be cited as ``in press'' \cite{b5}. 
+Capitalize only the first word in a paper title, except for proper nouns and 
+element symbols.
+
+For papers published in translation journals, please give the English 
+citation first, followed by the original foreign-language citation \cite{b6}.
+
+\begin{thebibliography}{00}
+\bibitem{b1} G. Eason, B. Noble, and I. N. Sneddon, ``On certain integrals of Lipschitz-Hankel type involving products of Bessel functions,'' Phil. Trans. Roy. Soc. London, vol. A247, pp. 529--551, April 1955.
+\bibitem{b2} J. Clerk Maxwell, A Treatise on Electricity and Magnetism, 3rd ed., vol. 2. Oxford: Clarendon, 1892, pp.68--73.
+\bibitem{b3} I. S. Jacobs and C. P. Bean, ``Fine particles, thin films and exchange anisotropy,'' in Magnetism, vol. III, G. T. Rado and H. Suhl, Eds. New York: Academic, 1963, pp. 271--350.
+\bibitem{b4} K. Elissa, ``Title of paper if known,'' unpublished.
+\bibitem{b5} R. Nicole, ``Title of paper with only first word capitalized,'' J. Name Stand. Abbrev., in press.
+\bibitem{b6} Y. Yorozu, M. Hirano, K. Oka, and Y. Tagawa, ``Electron spectroscopy studies on magneto-optical media and plastic substrate interface,'' IEEE Transl. J. Magn. Japan, vol. 2, pp. 740--741, August 1987 [Digests 9th Annual Conf. Magnetics Japan, p. 301, 1982].
+\bibitem{b7} M. Young, The Technical Writer's Handbook. Mill Valley, CA: University Science, 1989.
+\end{thebibliography}
+\vspace{12pt}
+\color{red}
+IEEE conference templates contain guidance text for composing and formatting conference papers. Please ensure that all template text is removed from your conference paper prior to submission to the conference. Failure to remove the template text from your paper may result in your paper not being published.
+
+\end{document}
